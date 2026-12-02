@@ -252,7 +252,6 @@ function wxTable(h, iT, iL){
     const vL = iL>=0 ? fn(iL) : "—";
     return `<tr><td class="metric">${label}</td><td><b>${cell(vT)}</b></td><td><b>${cell(vL)}</b></td></tr>`;
   }
-  if(!h) return `<table class="wx"><tr><td class="metric">Forecast unavailable for these dates (max ~16 days ahead)</td></tr></table>`;
   return `<table class="wx">
     <tr><th>Metric</th><th>Take-off</th><th>Landing</th></tr>
     ${row("Wind speed",  i=>h.wind_speed_10m[i]==null?"—":Math.round(h.wind_speed_10m[i])+" kt")}
