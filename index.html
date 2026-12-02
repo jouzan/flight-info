@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flight Info — Arizona Airport Weather Portal</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<style>
+  :root{
+    --bg:#ffffff; --panel:#ffffff; --panel2:#f1f5f9;
+    --accent:#0284c7; --accent2:#0891b2;
+    --text:#0f172a; --muted:#64748b; --line:#cbd5e1;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    background:var(--bg); color:var(--text); display:flex; overflow:hidden;
+  }
+  /* ---------- Left sidebar ---------- */
+  #sidebar{
+    width:330px; min-width:330px; height:100vh; overflow-y:auto;
+    background:#ffffff;
+    border-right:1px solid var(--line); padding:22px 20px;
+  }
+  #sidebar h1{
+    font-size:20px; letter-spacing:.5px; margin-bottom:4px;
+    display:flex; align-items:center; gap:8px;
+  }
+  #sidebar h1 .plane{color:var(--accent); font-size:22px;}
+  #sidebar .sub{font-size:12px; color:var(--muted); margin-bottom:22px;}
+  .field{margin-bottom:16px;}
+  .field label{
+    display:block; font-size:11px; text-transform:uppercase; letter-spacing:1.2px;
+    color:var(--accent); margin-bottom:6px; font-weight:600;
+  }
+  .field select,.field input{
+    width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--line);
+    background:var(--panel); color:var(--text); font-size:14px; outline:none;
+    transition:border .15s;
+  }
+  .field select:focus,.field input:focus{border-color:var(--accent);}
+  .field input[type="datetime-local"]{color-scheme:light;}
+  #updateBtn{
+    width:100%; padding:12px; margin-top:6px; border:none; border-radius:8px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    color:#ffffff; font-weight:700; font-size:14px; letter-spacing:.8px;
+    cursor:pointer; text-transform:uppercase;
+  }
+  #updateBtn:hover{filter:brightness(1.1);}
+  #status{font-size:12px; color:var(--muted); margin-top:14px; line-height:1.5; min-height:34px;}
+  .legend{
+    margin-top:26px; border-top:1px solid var(--line); padding-top:14px;
+    font-size:11px; color:var(--muted); line-height:1.7;
+  }
+  .legend b{color:var(--text);}
+  /* ---------- Map ---------- */
+  #map{flex:1; height:100vh;}
+  .leaflet-container{background:#ffffff;}
+  /* ---------- Airport weather card (on map) ---------- */
+  .apt-card{
+    background:rgba(255,255,255,.96); border:1px solid var(--accent);
+    border-radius:12px; padding:10px 12px; width:330px;
+    box-shadow:0 8px 24px rgba(15,23,42,.25);
+    color:var(--text); font-family:"Segoe UI", system-ui, sans-serif;
+    backdrop-filter:blur(3px);
+  }
+  .apt-card h3{
+    font-size:15px; letter-spacing:.5px; color:var(--accent);
+    display:flex; justify-content:space-between; align-items:baseline; margin-bottom:2px;
+  }
+  .apt-card h3 .role{font-size:10px; color:#ffffff; background:var(--accent);
+    border-radius:4px; padding:1px 6px; text-transform:uppercase; letter-spacing:1px;}
+  .apt-card .name{font-size:11px; color:var(--muted); margin-bottom:8px;}
+  .apt-body{display:flex; gap:10px;}
+  .rwy-box{width:96px; min-width:96px; height:150px; background:#ffffff;
+    border:1px solid var(--line); border-radius:8px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; padding:4px;}
+  .rwy-box .rwy-label{font-size:9px; color:var(--muted); margin-top:3px; text-align:center;}
+  table.wx{width:100%; border-collapse:collapse; font-size:11.5px;}
+  table.wx th{
+    color:var(--accent2); font-size:10px; text-transform:uppercase; letter-spacing:.6px;
+    text-align:right; padding:2px 4px 5px; border-bottom:1px solid var(--line); font-weight:600;
+  }
+  table.wx th:first-child{text-align:left;}
+  table.wx td{padding:5px 4px; text-align:right; border-bottom:1px dashed #dbe3ee;
+    font-variant-numeric:tabular-nums; white-space:nowrap;}
+  table.wx td.metric{text-align:left; color:var(--muted); font-size:11px;}
+  table.wx tr:last-child td{border-bottom:none;}
+  table.wx td b{color:var(--text); font-weight:600;}
+  .apt-dot{
+    width:14px; height:14px; border-radius:50%;
+    background:var(--accent); border:3px solid #fff;
+    box-shadow:0 0 10px var(--accent);
+  }
+  /* Map always stays on the right of the sidebar, at every screen width */
+  @media (max-width:800px){
+    #sidebar{width:260px; min-width:260px;}
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h1><span class="plane">&#9992;</span> FLIGHT INFO</h1>
+  <div class="sub">Arizona airport weather portal &mdash; plan by takeoff &amp; landing time</div>
+
+  <div class="field">
+    <label for="src">Source Airport (code / ID)</label>
+    <select id="src"></select>
+  </div>
+
+  <div class="field">
+    <label for="dst">Destination Airport (code / ID)</label>
+    <select id="dst"></select>
+  </div>
+
+  <div class="field">
+    <label for="tTakeoff">Take-off Time (local)</label>
+    <input type="datetime-local" id="tTakeoff">
+  </div>
+
+  <div class="field">
+    <label for="tLanding">Landing Time (local)</label>
+    <input type="datetime-local" id="tLanding">
+  </div>
+
+  <button id="updateBtn">Update Flight Info</button>
+  <div id="status"></div>
+
+  <div class="legend">
+    <b>Data shown per airport</b><br>
+    Wind speed (kt) &middot; Wind direction &middot; Cloud ceiling (ft, estimated) &middot; Visibility (sm)<br><br>
+    Weather: Open-Meteo hourly forecast (&le;16 days ahead).
+    Ceiling is estimated from temperature/dew-point spread when cloud cover &ge; 45%.
+    Runway diagrams are schematic &mdash; not for navigation.
+  </div>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+/* ---------------- Arizona airports ---------------- */
+const AIRPORTS = [
+  {code:"PHX", name:"Phoenix Sky Harbor Intl",        lat:33.4342, lon:-112.0117, rwy:"08/26",   len:11489},
+  {code:"TUS", name:"Tucson Intl",                    lat:32.1161, lon:-110.9410, rwy:"11L/29R", len:10996},
+  {code:"AZA", name:"Phoenix-Mesa Gateway",           lat:33.3078, lon:-111.6555, rwy:"12C/30C", len:10401},
+  {code:"FLG", name:"Flagstaff Pulliam",              lat:35.1385, lon:-111.6713, rwy:"03/21",   len:8800},
+  {code:"YUM", name:"Yuma Intl / MCAS",               lat:32.6566, lon:-114.6060, rwy:"03L/21R", len:13300},
+  {code:"PRC", name:"Prescott Regional",              lat:34.6545, lon:-112.4196, rwy:"03L/21R", len:7616},
+  {code:"SDL", name:"Scottsdale",                     lat:33.6229, lon:-111.9105, rwy:"03/21",   len:8249},
+  {code:"DVT", name:"Phoenix Deer Valley",            lat:33.6883, lon:-112.0826, rwy:"07R/25L", len:8196},
+  {code:"GYR", name:"Phoenix Goodyear",               lat:33.4234, lon:-112.3762, rwy:"03/21",   len:8500},
+  {code:"GEU", name:"Glendale Municipal",             lat:33.5269, lon:-112.2951, rwy:"01/19",   len:7150},
+  {code:"CHD", name:"Chandler Municipal",             lat:33.2691, lon:-111.8110, rwy:"04L/22R", len:4870},
+  {code:"FFZ", name:"Falcon Field (Mesa)",            lat:33.4608, lon:-111.7283, rwy:"04R/22L", len:5101},
+  {code:"GCN", name:"Grand Canyon National Park",     lat:35.9524, lon:-112.1470, rwy:"03/21",   len:8999},
+  {code:"PGA", name:"Page Municipal",                 lat:36.9261, lon:-111.4484, rwy:"15/33",   len:5950},
+  {code:"IGM", name:"Kingman",                        lat:35.2595, lon:-113.9380, rwy:"03/21",   len:6827},
+  {code:"INW", name:"Winslow-Lindbergh Regional",     lat:35.0219, lon:-110.7224, rwy:"11/29",   len:7499},
+  {code:"SOW", name:"Show Low Regional",              lat:34.2655, lon:-110.0055, rwy:"06/24",   len:7200},
+  {code:"SAD", name:"Safford Regional",               lat:32.8549, lon:-109.6353, rwy:"12/30",   len:6010},
+  {code:"FHU", name:"Sierra Vista Muni / Libby AAF",  lat:31.5885, lon:-110.3441, rwy:"08/26",   len:12001},
+  {code:"IFP", name:"Laughlin/Bullhead Intl",         lat:35.1574, lon:-114.5600, rwy:"16/34",   len:7500},
+  {code:"HII", name:"Lake Havasu City",               lat:34.5711, lon:-114.3583, rwy:"14/32",   len:8001},
+  {code:"OLS", name:"Nogales Intl",                   lat:31.4177, lon:-110.8479, rwy:"03/21",   len:7199},
+  {code:"DUG", name:"Bisbee Douglas Intl",            lat:31.4690, lon:-109.6038, rwy:"17/35",   len:8998},
+  {code:"CGZ", name:"Casa Grande Municipal",          lat:32.9549, lon:-111.7669, rwy:"05/23",   len:5200}
+];
+
+/* ---------------- UI setup ---------------- */
+const srcSel = document.getElementById("src");
+const dstSel = document.getElementById("dst");
+AIRPORTS.forEach(a=>{
+  srcSel.add(new Option(`${a.code} — ${a.name}`, a.code));
+  dstSel.add(new Option(`${a.code} — ${a.name}`, a.code));
+});
+srcSel.value = "PHX";
+dstSel.value = "TUS";
+
+function pad(n){return String(n).padStart(2,"0");}
+function toLocalInput(d){
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+const now = new Date();
+document.getElementById("tTakeoff").value = toLocalInput(new Date(now.getTime()+2*3600e3));
+document.getElementById("tLanding").value = toLocalInput(new Date(now.getTime()+3*3600e3));
+
+/* ---------------- Map ---------------- */
+const map = L.map("map",{zoomControl:true}).setView([34.2,-111.7],7);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+  maxZoom:18,
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+}).addTo(map);
+let layerGroup = L.layerGroup().addTo(map);
+
+/* ---------------- Runway diagram (original SVG art) ---------------- */
+function runwaySVG(rwy, lenFt){
+  // rwy like "11L/29R" -> heading 110 deg; numbers for each end
+  const ends = rwy.split("/");
+  const n1 = ends[0], n2 = ends[1] || "";
+  const hdg = (parseInt(n1,10) || 9) * 10;
+  const dashes = [];
+  for(let y=28; y<=112; y+=14){
+    dashes.push(`<rect x="46.75" y="${y}" width="2.5" height="8" fill="#f8fafc"/>`);
+  }
+  const thresholdBars = (yTop)=>{
+    let bars = "";
+    for(let i=0;i<4;i++){
+      bars += `<rect x="${34+i*5}" y="${yTop}" width="3" height="9" fill="#f8fafc"/>`;
+      bars += `<rect x="${59-i*5}" y="${yTop}" width="3" height="9" fill="#f8fafc"/>`;
+    }
+    return bars;
+  };
+  const tdz = (y)=>`
+    <rect x="36" y="${y}" width="5" height="6" fill="#e2e8f0"/>
+    <rect x="55" y="${y}" width="5" height="6" fill="#e2e8f0"/>`;
+  return `
+  <svg viewBox="0 0 96 150" width="96" height="118" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="grass" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#2d4a2f"/><stop offset="1" stop-color="#1d3320"/>
+      </linearGradient>
+      <linearGradient id="asphalt" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#3b4453"/><stop offset=".5" stop-color="#2b3340"/><stop offset="1" stop-color="#3b4453"/>
+      </linearGradient>
+    </defs>
+    <rect x="0" y="0" width="96" height="150" rx="8" fill="url(#grass)"/>
+    <g transform="rotate(${hdg} 48 75)">
+      <!-- taxiway -->
+      <rect x="62" y="30" width="7" height="90" fill="#4a5261" opacity=".8"/>
+      <rect x="65.1" y="32" width="0.8" height="86" fill="#facc15" opacity=".9"/>
+      <!-- runway -->
+      <rect x="30" y="8" width="36" height="134" fill="url(#asphalt)" stroke="#111827" stroke-width="1"/>
+      ${thresholdBars(11)}
+      ${thresholdBars(130)}
+      ${tdz(34)} ${tdz(110)}
+      ${dashes.join("")}
+      <text x="48" y="30" font-size="9" font-family="Arial, sans-serif" font-weight="bold"
+            fill="#f8fafc" text-anchor="middle" transform="rotate(180 48 27)">${n2}</text>
+      <text x="48" y="127" font-size="9" font-family="Arial, sans-serif" font-weight="bold"
+            fill="#f8fafc" text-anchor="middle">${n1}</text>
+    </g>
+  </svg>
+  <div class="rwy-label">RWY ${rwy} &middot; ${lenFt.toLocaleString()} ft</div>`;
+}
+
+/* ---------------- Weather ---------------- */
+function fmtDir(deg){
+  if(deg==null) return "—";
+  const pts=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+  return `${Math.round(deg)}° ${pts[Math.round(deg/22.5)%16]}`;
+}
+function estCeiling(h, idx){
+  const cc = h.cloud_cover[idx];
+  if(cc==null) return "—";
+  if(cc < 45) return "No ceiling";
+  const spread = h.temperature_2m[idx] - h.dew_point_2m[idx];
+  const base = Math.max(200, Math.round((spread/2.5)*1000/100)*100);
+  return `~${base.toLocaleString()} ft`;
+}
+function fmtVis(m){
+  if(m==null) return "—";
+  const sm = m/1609.34;
+  return sm >= 10 ? "10+ sm" : `${sm.toFixed(1)} sm`;
+}
+
+async function fetchWeather(apt, dates){
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${apt.lat}&longitude=${apt.lon}`+
+    `&hourly=temperature_2m,dew_point_2m,wind_speed_10m,wind_direction_10m,cloud_cover,visibility`+
+    `&wind_speed_unit=kn&timezone=America%2FPhoenix`+
+    `&start_date=${dates.start}&end_date=${dates.end}`;
+  const r = await fetch(url);
+  if(!r.ok) throw new Error(`weather HTTP ${r.status}`);
+  return (await r.json()).hourly;
+}
+function hourIndex(hourly, dt){
+  // dt: "YYYY-MM-DDTHH:MM" local; match on the hour
+  const key = dt.slice(0,13) + ":00";
+  return hourly.time.indexOf(key);
+}
+function cell(val){ return val==null||val==="—" ? "—" : val; }
+
+function wxTable(h, iT, iL){
+  function row(label, fn){
+    const vT = iT>=0 ? fn(iT) : "—";
+    const vL = iL>=0 ? fn(iL) : "—";
+    return `<tr><td class="metric">${label}</td><td><b>${cell(vT)}</b></td><td><b>${cell(vL)}</b></td></tr>`;
+  }
+  if(!h) return `<table class="wx"><tr><td class="metric">Forecast unavailable for these dates (max ~16 days ahead)</td></tr></table>`;
+  return `<table class="wx">
+    <tr><th>Metric</th><th>Take-off</th><th>Landing</th></tr>
+    ${row("Wind speed",  i=>h.wind_speed_10m[i]==null?"—":Math.round(h.wind_speed_10m[i])+" kt")}
+    ${row("Wind dir",    i=>fmtDir(h.wind_direction_10m[i]))}
+    ${row("Cloud ceiling", i=>estCeiling(h,i))}
+    ${row("Visibility",  i=>fmtVis(h.visibility[i]))}
+  </table>`;
+}
+
+/* ---------------- Render ---------------- */
+function cardHTML(apt, role, h, iT, iL){
+  return `<div class="apt-card">
+    <h3>${apt.code} <span class="role">${role}</span></h3>
+    <div class="name">${apt.name}</div>
+    <div class="apt-body">
+      <div class="rwy-box">${runwaySVG(apt.rwy, apt.len)}</div>
+      ${wxTable(h, iT, iL)}
+    </div>
+  </div>`;
+}
+
+async function update(){
+  const status = document.getElementById("status");
+  const src = AIRPORTS.find(a=>a.code===srcSel.value);
+  const dst = AIRPORTS.find(a=>a.code===dstSel.value);
+  const tT = document.getElementById("tTakeoff").value;
+  const tL = document.getElementById("tLanding").value;
+  if(!tT || !tL){ status.textContent = "Please set both take-off and landing times."; return; }
+  status.textContent = "Loading weather…";
+
+  const dates = {
+    start: (tT < tL ? tT : tL).slice(0,10),
+    end:   (tT > tL ? tT : tL).slice(0,10)
+  };
+
+  let hSrc=null, hDst=null, err=null;
+  try{ [hSrc, hDst] = await Promise.all([fetchWeather(src,dates), fetchWeather(dst,dates)]); }
+  catch(e){ err = e; }
+
+  layerGroup.clearLayers();
+
+  const mk = (apt, role, h, side)=>{
+    L.marker([apt.lat,apt.lon], {icon:L.divIcon({className:"", html:'<div class="apt-dot"></div>', iconSize:[14,14], iconAnchor:[7,7]})}).addTo(layerGroup);
+    const iT = h ? hourIndex(h,tT) : -1;
+    const iL = h ? hourIndex(h,tL) : -1;
+    const anchor = side==="left" ? [350,80] : [-20,80]; // card to the left / right of airport
+    L.marker([apt.lat,apt.lon], {
+      icon: L.divIcon({className:"", html:cardHTML(apt,role,h,iT,iL), iconSize:[330,170], iconAnchor:anchor}),
+      interactive:false, zIndexOffset:1000
+    }).addTo(layerGroup);
+  };
+
+  // place source card to the left/right depending on relative position
+  const srcLeftOfDst = src.lon <= dst.lon;
+  mk(src, "Source",      hSrc, srcLeftOfDst ? "left"  : "right");
+  if(dst.code !== src.code) mk(dst, "Destination", hDst, srcLeftOfDst ? "right" : "left");
+
+  // route line
+  if(dst.code !== src.code){
+    L.polyline([[src.lat,src.lon],[dst.lat,dst.lon]],
+      {color:"#38bdf8", weight:2.5, dashArray:"8 8", opacity:.85}).addTo(layerGroup);
+    map.fitBounds(L.latLngBounds([src.lat,src.lon],[dst.lat,dst.lon]).pad(0.55));
+  } else {
+    map.setView([src.lat,src.lon], 10);
+  }
+
+  status.innerHTML = err
+    ? `Weather could not be loaded (${err.message}). Forecast covers only ~16 days ahead.`
+    : `Showing ${src.code} → ${dst.code} &middot; take-off ${tT.replace("T"," ")} &middot; landing ${tL.replace("T"," ")} (MST).`;
+}
+
+document.getElementById("updateBtn").addEventListener("click", update);
+update();
+</script>
+</body>
+</html>
