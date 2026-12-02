@@ -73,11 +73,11 @@
   .apt-card h3 .role{font-size:10px; color:#ffffff; background:var(--accent);
     border-radius:4px; padding:1px 6px; text-transform:uppercase; letter-spacing:1px;}
   .apt-card .name{font-size:11px; color:var(--muted); margin-bottom:8px;}
-  .apt-body{display:flex; gap:10px;}
-  .rwy-box{width:96px; min-width:96px; height:150px; background:#ffffff;
-    border:1px solid var(--line); border-radius:8px; display:flex; flex-direction:column;
-    align-items:center; justify-content:center; padding:4px;}
-  .rwy-box .rwy-label{font-size:9px; color:var(--muted); margin-top:3px; text-align:center;}
+  .apt-body{display:flex; flex-direction:column; gap:8px;}
+  .apt-img{width:100%; line-height:0; border-radius:8px; overflow:hidden;
+    border:1px solid var(--line);}
+  .apt-img svg{width:100%; height:auto; display:block;}
+  .rwy-label{font-size:10px; color:var(--muted); text-align:center; margin-top:4px; line-height:1.2;}
   table.wx{width:100%; border-collapse:collapse; font-size:11.5px;}
   table.wx th{
     color:var(--accent2); font-size:10px; text-transform:uppercase; letter-spacing:.6px;
@@ -197,55 +197,60 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
 }).addTo(map);
 let layerGroup = L.layerGroup().addTo(map);
 
-/* ---------------- Runway diagram (original SVG art) ---------------- */
+/* ------- Runway image: cockpit-view perspective scene (original SVG art) ------- */
+let svgUid = 0;
 function runwaySVG(rwy, lenFt){
-  // rwy like "11L/29R" -> heading 110 deg; numbers for each end
-  const ends = rwy.split("/");
-  const n1 = ends[0], n2 = ends[1] || "";
-  const hdg = (parseInt(n1,10) || 9) * 10;
-  const dashes = [];
-  for(let y=28; y<=112; y+=14){
-    dashes.push(`<rect x="46.75" y="${y}" width="2.5" height="8" fill="#f8fafc"/>`);
+  const n1 = (rwy.split("/")[0] || "09").replace(/[LRC]/,"");
+  const u = "g" + (svgUid++);
+  // converging centerline dashes
+  let dashes = "";
+  const cx = 153;
+  for(let i=0;i<5;i++){
+    const yB = 106 - i*9.5, h = 5.5 - i*0.9, w = 4.2 - i*0.75;
+    dashes += `<rect x="${cx-w/2}" y="${yB-h}" width="${w}" height="${h}" fill="#f8fafc" opacity="${1-i*0.12}"/>`;
   }
-  const thresholdBars = (yTop)=>{
-    let bars = "";
-    for(let i=0;i<4;i++){
-      bars += `<rect x="${34+i*5}" y="${yTop}" width="3" height="9" fill="#f8fafc"/>`;
-      bars += `<rect x="${59-i*5}" y="${yTop}" width="3" height="9" fill="#f8fafc"/>`;
-    }
-    return bars;
-  };
-  const tdz = (y)=>`
-    <rect x="36" y="${y}" width="5" height="6" fill="#e2e8f0"/>
-    <rect x="55" y="${y}" width="5" height="6" fill="#e2e8f0"/>`;
+  // threshold piano keys
+  let keys = "";
+  for(let i=0;i<4;i++){
+    keys += `<polygon points="${118+i*8},110 ${123+i*8},110 ${126+i*6.6},99 ${122+i*6.6},99" fill="#f1f5f9"/>`;
+    keys += `<polygon points="${188-i*8},110 ${183-i*8},110 ${180-i*6.6},99 ${184-i*6.6},99" fill="#f1f5f9"/>`;
+  }
   return `
-  <svg viewBox="0 0 96 150" width="96" height="118" xmlns="http://www.w3.org/2000/svg">
+  <svg viewBox="0 0 306 110" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
     <defs>
-      <linearGradient id="grass" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#2d4a2f"/><stop offset="1" stop-color="#1d3320"/>
+      <linearGradient id="${u}sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#4ba3e3"/><stop offset="1" stop-color="#cfeafc"/>
       </linearGradient>
-      <linearGradient id="asphalt" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#3b4453"/><stop offset=".5" stop-color="#2b3340"/><stop offset="1" stop-color="#3b4453"/>
+      <linearGradient id="${u}gnd" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#8fae6b"/><stop offset="1" stop-color="#5d8244"/>
+      </linearGradient>
+      <linearGradient id="${u}asp" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#6b7280"/><stop offset="1" stop-color="#374151"/>
       </linearGradient>
     </defs>
-    <rect x="0" y="0" width="96" height="150" rx="8" fill="url(#grass)"/>
-    <g transform="rotate(${hdg} 48 75)">
-      <!-- taxiway -->
-      <rect x="62" y="30" width="7" height="90" fill="#4a5261" opacity=".8"/>
-      <rect x="65.1" y="32" width="0.8" height="86" fill="#facc15" opacity=".9"/>
-      <!-- runway -->
-      <rect x="30" y="8" width="36" height="134" fill="url(#asphalt)" stroke="#111827" stroke-width="1"/>
-      ${thresholdBars(11)}
-      ${thresholdBars(130)}
-      ${tdz(34)} ${tdz(110)}
-      ${dashes.join("")}
-      <text x="48" y="30" font-size="9" font-family="Arial, sans-serif" font-weight="bold"
-            fill="#f8fafc" text-anchor="middle" transform="rotate(180 48 27)">${n2}</text>
-      <text x="48" y="127" font-size="9" font-family="Arial, sans-serif" font-weight="bold"
-            fill="#f8fafc" text-anchor="middle">${n1}</text>
-    </g>
-  </svg>
-  <div class="rwy-label">RWY ${rwy} &middot; ${lenFt.toLocaleString()} ft</div>`;
+    <rect width="306" height="55" fill="url(#${u}sky)"/>
+    <ellipse cx="60" cy="18" rx="22" ry="6" fill="#ffffff" opacity=".85"/>
+    <ellipse cx="78" cy="22" rx="14" ry="4.5" fill="#ffffff" opacity=".7"/>
+    <ellipse cx="235" cy="14" rx="18" ry="5" fill="#ffffff" opacity=".8"/>
+    <!-- distant terrain -->
+    <polygon points="0,55 40,44 85,52 130,46 180,53 225,45 270,51 306,46 306,55" fill="#b08968" opacity=".55"/>
+    <rect y="55" width="306" height="55" fill="url(#${u}gnd)"/>
+    <!-- distant buildings / tower -->
+    <rect x="34" y="47.5" width="16" height="7.5" fill="#94a3b8"/>
+    <rect x="52" y="50" width="10" height="5" fill="#cbd5e1"/>
+    <rect x="258" y="44" width="3" height="11" fill="#e2e8f0"/>
+    <rect x="255.5" y="41" width="8" height="4.5" fill="#0ea5e9"/>
+    <!-- runway in perspective -->
+    <polygon points="138,56 168,56 252,110 54,110" fill="url(#${u}asp)"/>
+    <polygon points="138,56 141,56 66,110 54,110" fill="#f8fafc"/>
+    <polygon points="165,56 168,56 252,110 240,110" fill="#f8fafc"/>
+    ${keys}
+    ${dashes}
+    <text x="153" y="97" font-size="13" font-family="Arial, sans-serif" font-weight="bold"
+          fill="#f8fafc" text-anchor="middle" transform="scale(1,1.25) translate(0,-19)">${n1}</text>
+    <!-- approach lights -->
+    <circle cx="150" cy="53.2" r="0.9" fill="#fde047"/><circle cx="153" cy="53.2" r="0.9" fill="#fde047"/><circle cx="156" cy="53.2" r="0.9" fill="#fde047"/>
+  </svg>`;
 }
 
 /* ---------------- Weather ---------------- */
@@ -306,7 +311,8 @@ function cardHTML(apt, role, h, iT, iL){
     <h3>${apt.code} <span class="role">${role}</span></h3>
     <div class="name">${apt.name}</div>
     <div class="apt-body">
-      <div class="rwy-box">${runwaySVG(apt.rwy, apt.len)}</div>
+      <div class="apt-img">${runwaySVG(apt.rwy, apt.len)}</div>
+      <div class="rwy-label">RWY ${apt.rwy} &middot; ${apt.len.toLocaleString()} ft</div>
       ${wxTable(h, iT, iL)}
     </div>
   </div>`;
@@ -336,9 +342,9 @@ async function update(){
     L.marker([apt.lat,apt.lon], {icon:L.divIcon({className:"", html:'<div class="apt-dot"></div>', iconSize:[14,14], iconAnchor:[7,7]})}).addTo(layerGroup);
     const iT = h ? hourIndex(h,tT) : -1;
     const iL = h ? hourIndex(h,tL) : -1;
-    const anchor = side==="left" ? [350,80] : [-20,80]; // card to the left / right of airport
+    const anchor = side==="left" ? [350,150] : [-20,150]; // card to the left / right of airport
     L.marker([apt.lat,apt.lon], {
-      icon: L.divIcon({className:"", html:cardHTML(apt,role,h,iT,iL), iconSize:[330,170], iconAnchor:anchor}),
+      icon: L.divIcon({className:"", html:cardHTML(apt,role,h,iT,iL), iconSize:[330,300], iconAnchor:anchor}),
       interactive:false, zIndexOffset:1000
     }).addTo(layerGroup);
   };
