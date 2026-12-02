@@ -74,9 +74,12 @@
     border-radius:4px; padding:1px 6px; text-transform:uppercase; letter-spacing:1px;}
   .apt-card .name{font-size:11px; color:var(--muted); margin-bottom:8px;}
   .apt-body{display:flex; flex-direction:column; gap:4px;}
-  .apt-img{width:120px; max-width:120px; margin:0 auto; line-height:0;
-    border-radius:6px; overflow:hidden; border:1px solid var(--line);}
-  .apt-img svg{width:100%; height:auto; display:block;}
+  .rwy-line{display:flex; align-items:center; gap:8px; margin:4px 2px 2px;}
+  .rwy-line .end{font-size:11px; font-weight:700; color:var(--text);
+    font-variant-numeric:tabular-nums;}
+  .rwy-line .bar{flex:1; height:6px; border-radius:3px; background:#475569;
+    background-image:repeating-linear-gradient(90deg, transparent 0 8px, #f8fafc 8px 14px);
+    background-size:100% 1.5px; background-position:0 center; background-repeat:no-repeat;}
   .rwy-label{font-size:9px; color:var(--muted); text-align:center; margin-top:2px; line-height:1.2;}
   table.wx{width:100%; border-collapse:collapse; font-size:11.5px;}
   table.wx th{
@@ -197,60 +200,14 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
 }).addTo(map);
 let layerGroup = L.layerGroup().addTo(map);
 
-/* ------- Runway image: cockpit-view perspective scene (original SVG art) ------- */
-let svgUid = 0;
-function runwaySVG(rwy, lenFt){
-  const n1 = (rwy.split("/")[0] || "09").replace(/[LRC]/,"");
-  const u = "g" + (svgUid++);
-  // converging centerline dashes
-  let dashes = "";
-  const cx = 153;
-  for(let i=0;i<5;i++){
-    const yB = 106 - i*9.5, h = 5.5 - i*0.9, w = 4.2 - i*0.75;
-    dashes += `<rect x="${cx-w/2}" y="${yB-h}" width="${w}" height="${h}" fill="#f8fafc" opacity="${1-i*0.12}"/>`;
-  }
-  // threshold piano keys
-  let keys = "";
-  for(let i=0;i<4;i++){
-    keys += `<polygon points="${118+i*8},110 ${123+i*8},110 ${126+i*6.6},99 ${122+i*6.6},99" fill="#f1f5f9"/>`;
-    keys += `<polygon points="${188-i*8},110 ${183-i*8},110 ${180-i*6.6},99 ${184-i*6.6},99" fill="#f1f5f9"/>`;
-  }
-  return `
-  <svg viewBox="0 0 306 110" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
-    <defs>
-      <linearGradient id="${u}sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#4ba3e3"/><stop offset="1" stop-color="#cfeafc"/>
-      </linearGradient>
-      <linearGradient id="${u}gnd" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#8fae6b"/><stop offset="1" stop-color="#5d8244"/>
-      </linearGradient>
-      <linearGradient id="${u}asp" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#6b7280"/><stop offset="1" stop-color="#374151"/>
-      </linearGradient>
-    </defs>
-    <rect width="306" height="55" fill="url(#${u}sky)"/>
-    <ellipse cx="60" cy="18" rx="22" ry="6" fill="#ffffff" opacity=".85"/>
-    <ellipse cx="78" cy="22" rx="14" ry="4.5" fill="#ffffff" opacity=".7"/>
-    <ellipse cx="235" cy="14" rx="18" ry="5" fill="#ffffff" opacity=".8"/>
-    <!-- distant terrain -->
-    <polygon points="0,55 40,44 85,52 130,46 180,53 225,45 270,51 306,46 306,55" fill="#b08968" opacity=".55"/>
-    <rect y="55" width="306" height="55" fill="url(#${u}gnd)"/>
-    <!-- distant buildings / tower -->
-    <rect x="34" y="47.5" width="16" height="7.5" fill="#94a3b8"/>
-    <rect x="52" y="50" width="10" height="5" fill="#cbd5e1"/>
-    <rect x="258" y="44" width="3" height="11" fill="#e2e8f0"/>
-    <rect x="255.5" y="41" width="8" height="4.5" fill="#0ea5e9"/>
-    <!-- runway in perspective -->
-    <polygon points="138,56 168,56 252,110 54,110" fill="url(#${u}asp)"/>
-    <polygon points="138,56 141,56 66,110 54,110" fill="#f8fafc"/>
-    <polygon points="165,56 168,56 252,110 240,110" fill="#f8fafc"/>
-    ${keys}
-    ${dashes}
-    <text x="153" y="97" font-size="13" font-family="Arial, sans-serif" font-weight="bold"
-          fill="#f8fafc" text-anchor="middle" transform="scale(1,1.25) translate(0,-19)">${n1}</text>
-    <!-- approach lights -->
-    <circle cx="150" cy="53.2" r="0.9" fill="#fde047"/><circle cx="153" cy="53.2" r="0.9" fill="#fde047"/><circle cx="156" cy="53.2" r="0.9" fill="#fde047"/>
-  </svg>`;
+/* ------- Runway shown as a simple line with the two runway numbers ------- */
+function runwayLine(rwy){
+  const ends = rwy.split("/");
+  return `<div class="rwy-line">
+    <span class="end">${ends[0]||""}</span>
+    <div class="bar"></div>
+    <span class="end">${ends[1]||""}</span>
+  </div>`;
 }
 
 /* ---------------- Weather ---------------- */
@@ -311,7 +268,7 @@ function cardHTML(apt, role, h, iT, iL){
     <h3>${apt.code} <span class="role">${role}</span></h3>
     <div class="name">${apt.name}</div>
     <div class="apt-body">
-      <div class="apt-img">${runwaySVG(apt.rwy, apt.len)}</div>
+      ${runwayLine(apt.rwy)}
       <div class="rwy-label">RWY ${apt.rwy} &middot; ${apt.len.toLocaleString()} ft</div>
       ${wxTable(h, iT, iL)}
     </div>
@@ -342,9 +299,9 @@ async function update(){
     L.marker([apt.lat,apt.lon], {icon:L.divIcon({className:"", html:'<div class="apt-dot"></div>', iconSize:[14,14], iconAnchor:[7,7]})}).addTo(layerGroup);
     const iT = h ? hourIndex(h,tT) : -1;
     const iL = h ? hourIndex(h,tL) : -1;
-    const anchor = side==="left" ? [350,150] : [-20,150]; // card to the left / right of airport
+    const anchor = side==="left" ? [350,95] : [-20,95]; // card to the left / right of airport
     L.marker([apt.lat,apt.lon], {
-      icon: L.divIcon({className:"", html:cardHTML(apt,role,h,iT,iL), iconSize:[330,240], iconAnchor:anchor}),
+      icon: L.divIcon({className:"", html:cardHTML(apt,role,h,iT,iL), iconSize:[330,190], iconAnchor:anchor}),
       interactive:false, zIndexOffset:1000
     }).addTo(layerGroup);
   };
