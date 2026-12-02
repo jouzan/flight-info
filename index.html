@@ -73,11 +73,11 @@
   .apt-card h3 .role{font-size:10px; color:#ffffff; background:var(--accent);
     border-radius:4px; padding:1px 6px; text-transform:uppercase; letter-spacing:1px;}
   .apt-card .name{font-size:11px; color:var(--muted); margin-bottom:8px;}
-  .apt-body{display:flex; flex-direction:column; gap:8px;}
-  .apt-img{width:100%; line-height:0; border-radius:8px; overflow:hidden;
-    border:1px solid var(--line);}
+  .apt-body{display:flex; flex-direction:column; gap:4px;}
+  .apt-img{width:120px; max-width:120px; margin:0 auto; line-height:0;
+    border-radius:6px; overflow:hidden; border:1px solid var(--line);}
   .apt-img svg{width:100%; height:auto; display:block;}
-  .rwy-label{font-size:10px; color:var(--muted); text-align:center; margin-top:4px; line-height:1.2;}
+  .rwy-label{font-size:9px; color:var(--muted); text-align:center; margin-top:2px; line-height:1.2;}
   table.wx{width:100%; border-collapse:collapse; font-size:11.5px;}
   table.wx th{
     color:var(--accent2); font-size:10px; text-transform:uppercase; letter-spacing:.6px;
@@ -344,7 +344,7 @@ async function update(){
     const iL = h ? hourIndex(h,tL) : -1;
     const anchor = side==="left" ? [350,150] : [-20,150]; // card to the left / right of airport
     L.marker([apt.lat,apt.lon], {
-      icon: L.divIcon({className:"", html:cardHTML(apt,role,h,iT,iL), iconSize:[330,300], iconAnchor:anchor}),
+      icon: L.divIcon({className:"", html:cardHTML(apt,role,h,iT,iL), iconSize:[330,240], iconAnchor:anchor}),
       interactive:false, zIndexOffset:1000
     }).addTo(layerGroup);
   };
